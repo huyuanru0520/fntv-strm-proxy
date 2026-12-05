@@ -1,0 +1,4 @@
+proxy/
+cache.json
+*.log
+.git

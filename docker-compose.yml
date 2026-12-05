@@ -1,0 +1,38 @@
+# fntv-strm-proxy —— 单端口 strm 直链代理
+#   docker compose up -d --build
+#
+# 端口 28005 是唯一入口：
+#   /d/GY/...       -> 调光鸭 API 出 302 到 CDN
+#   /d/quarkTv/...  -> 透传 OpenList 5244 出夸克 302
+#   /emby/...       -> 飞牛影视 8005，PlaybackInfo 缓存 strm、stream 出 302
+#   其他            -> 飞牛影视 8005（面板 / API）
+#
+# 依赖（需在宿主机先就绪）：
+#   - 飞牛影视 8005、OpenList 5244 在 127.0.0.1 监听
+#   - /data/gy_cred.json 存在（光鸭凭据，含 refresh_token）
+services:
+  fntv-strm-proxy:
+    build: .
+    image: fntv-strm-proxy:1
+    container_name: fntv-strm-proxy
+    network_mode: host
+    volumes:
+      # 光鸭凭据（含 refresh_token，会自动续期写回），与 javdb-offline 共用同一份
+      - /vol1/1000/server/javdb_list/data:/data
+      # 缓存目录（cache.json 落在这里；fork 父子进程共享）
+      - ./proxy:/proxy
+      # strm 文件本身：PlaybackInfo 拦截时读取 strm 内容用
+      - /vol1/1000/MEDIA/strm:/vol1/1000/MEDIA/strm:ro,rshared
+      - /vol1/1000/MEDIA/strm:/MEDIA/strm:ro,rshared
+      - /vol02/1000-1-3209e212:/vol02/1000-1-3209e212:ro,rshared
+      - /vol02/1000-1-2c884b92:/vol02/1000-1-2c884b92:ro,rshared
+      - /vol02/1000-1-2ff52583:/vol02/1000-1-2ff52583:ro,rshared
+      - /vol02/1000-1-deabc112:/vol02/1000-1-deabc112:ro,rshared
+    environment:
+      GYPROXY_PORTS: "28005"
+      GYPROXY_BACKEND: "127.0.0.1:8005"
+      FNTV_BACKEND: "127.0.0.1:8005"
+      GYPROXY_OL_BACKEND: "127.0.0.1:5244"
+      GY_CRED: "/data/gy_cred.json"
+      GYPROXY_CACHE: "/proxy/cache.json"
+    restart: unless-stopped

@@ -1,0 +1,8 @@
+*.pl text eol=lf
+*.pm text eol=lf
+Dockerfile text eol=lf
+docker-compose.yml text eol=lf
+*.md text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+.dockerignore text eol=lf

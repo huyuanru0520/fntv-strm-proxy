@@ -20,16 +20,22 @@ use MIME::Base64 ();
 use Time::HiRes qw(time);
 use POSIX qw(strftime);
 use FindBin;
-BEGIN { $ENV{GY_CRED} = $ENV{GY_CRED} // '/vol1/1000/server/javdb_list/data/gy_cred.json' }
-use lib "$FindBin::Bin/svc/lib", '/vol1/1000/server/javdb_list/svc/lib', '/app/svc/lib';
+BEGIN { $ENV{GY_CRED} //= '/data/gy_cred.json' }
+# 默认只从仓库自带的 svc/lib 或镜像里的 /app/svc/lib 加载；
+# 老部署若依赖宿主机模块，用 GYPROXY_PERL_LIB 显式指定（逗号分隔）。
+use lib "$FindBin::Bin/svc/lib", '/app/svc/lib',
+        (($ENV{GYPROXY_PERL_LIB} // '') ? split(/\s*,\s*/, $ENV{GYPROXY_PERL_LIB}) : ());
 use GY;
 
 my @PORTS       = split(/,\s*/, ($ENV{GYPROXY_PORTS} // '28005'));
 my $BACKEND     = $ENV{GYPROXY_BACKEND} // '127.0.0.1:8005';   # 默认回源飞牛影视
 my $FN_BACKEND  = $ENV{FNTV_BACKEND}     // '127.0.0.1:8005';   # 飞牛影视
 my $OL_BACKEND  = $ENV{GYPROXY_OL_BACKEND} // '127.0.0.1:5244'; # OpenList（/d/... 夸克等）
-my $CRED        = $ENV{GY_CRED}          // '/vol1/1000/server/javdb_list/data/gy_cred.json';
+my $CRED        = $ENV{GY_CRED}          // '/data/gy_cred.json';
 my $CACHE_FILE  = $ENV{GYPROXY_CACHE}    // '/proxy/cache.json';
+# .strm 在容器内的可访问根目录（逗号分隔），由 compose 的 GYPROXY_STRM_ROOTS 注入。
+my @STRM_ROOTS  = grep { length } split(/\s*,\s*/,
+                    ($ENV{GYPROXY_STRM_ROOTS} // '/strm'));
 my $LINK_TTL    = $ENV{GYPROXY_LINK_TTL} // 1800;   # 光鸭直链 30min
 my $ID_TTL      = $ENV{GYPROXY_ID_TTL}   // 86400;  # 目录 id 24h
 my $MS_TTL      = $ENV{FNTV_MS_TTL}      // 3600;   # MediaSource / 直链缓存 1h
@@ -304,21 +310,17 @@ sub read_strm_file {
     };
     $add->($p);
 
-    # /MEDIA/strm/... -> /vol1/1000/MEDIA/strm/...
-    my $q = $p;
-    $q =~ s{^/MEDIA/strm}{/vol1/1000/MEDIA/strm};
-    $add->($q);
+    # 不同挂载根之间做前缀互换：PlaybackInfo 报的路径与容器内路径可能不一致。
+    for my $r (@STRM_ROOTS) {
+        next unless $p =~ m{^\Q$r\E/(.+)$};
+        my $rel = $1;
+        for my $dst (@STRM_ROOTS) { $add->("$dst/$rel") }
+    }
 
-    # 飞牛 PlaybackInfo 有时报 vol02 里的路径，实际 strm 维护在 vol1
-    $q = $p;
-    $add->("/vol1/1000/MEDIA/strm/$1") if $q =~ m{^/vol02/[^/]+/(.+)$};
-
-    # 反过来也留一条，便于 vol1 路径在容器里读不到时兜底
-    $q = $p;
-    if ($q =~ m{^/vol1/1000/MEDIA/strm/(.+)$}) {
-        for my $root (glob('/vol02/*')) {
-            $add->("$root/$1");
-        }
+    # 飞牛播放服务偶尔会报存储池路径（/vol02/<pool>/...），统一映射到配置根目录。
+    if ($p =~ m{^/vol02/[^/]+/(.+)$}) {
+        my $rel = $1;
+        for my $root (@STRM_ROOTS) { $add->("$root/$rel") }
     }
 
     for my $f (@cand) {

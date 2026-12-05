@@ -1,38 +1,37 @@
 # fntv-strm-proxy —— 单端口 strm 直链代理
-#   docker compose up -d --build
+#   cp .env.example .env && 编辑 .env && docker compose up -d --build
 #
+# 所有主机路径、后端地址、凭据都做成配置项，仓库内不含任何私人路径或账号。
 # 端口 28005 是唯一入口：
 #   /d/GY/...       -> 调光鸭 API 出 302 到 CDN
 #   /d/quarkTv/...  -> 透传 OpenList 5244 出夸克 302
 #   /emby/...       -> 飞牛影视 8005，PlaybackInfo 缓存 strm、stream 出 302
 #   其他            -> 飞牛影视 8005（面板 / API）
-#
-# 依赖（需在宿主机先就绪）：
-#   - 飞牛影视 8005、OpenList 5244 在 127.0.0.1 监听
-#   - /data/gy_cred.json 存在（光鸭凭据，含 refresh_token）
 services:
   fntv-strm-proxy:
     build: .
-    image: fntv-strm-proxy:1
-    container_name: fntv-strm-proxy
+    image: ${GYPROXY_IMAGE:-fntv-strm-proxy:1}
+    container_name: ${GYPROXY_CONTAINER:-fntv-strm-proxy}
     network_mode: host
     volumes:
-      # 光鸭凭据（含 refresh_token，会自动续期写回），与 javdb-offline 共用同一份
-      - /vol1/1000/server/javdb_list/data:/data
+      # 光鸭凭据目录（宿主机），容器内固定挂到 /data
+      - ${GY_CRED_DIR:?请在 .env 里设置光鸭凭据目录}:/data
       # 缓存目录（cache.json 落在这里；fork 父子进程共享）
-      - ./proxy:/proxy
-      # strm 文件本身：PlaybackInfo 拦截时读取 strm 内容用
-      - /vol1/1000/MEDIA/strm:/vol1/1000/MEDIA/strm:ro,rshared
-      - /vol1/1000/MEDIA/strm:/MEDIA/strm:ro,rshared
-      - /vol02/1000-1-3209e212:/vol02/1000-1-3209e212:ro,rshared
-      - /vol02/1000-1-2c884b92:/vol02/1000-1-2c884b92:ro,rshared
-      - /vol02/1000-1-2ff52583:/vol02/1000-1-2ff52583:ro,rshared
-      - /vol02/1000-1-deabc112:/vol02/1000-1-deabc112:ro,rshared
+      - ${GY_CACHE_DIR:-./proxy}:/proxy
+      # strm 目录：宿主与容器内保持同一路径，PlaybackInfo 报的路径才能直接读到
+      - ${GY_STRM_DIR:?请在 .env 里设置 strm 目录}:${GY_STRM_DIR:?请在 .env 里设置 strm 目录}:ro,rshared
+      # 可选：额外 strm 挂载。取消注释并在 .env 里填写路径；多个按同样格式追加。
+      # 容器内路径也必须写进 GYPROXY_STRM_ROOTS（逗号分隔）。
+      # - ${GY_STRM_EXTRA1:-/srv/empty}:/strm-extra1:ro,rshared
+      # - ${GY_STRM_EXTRA2:-/srv/empty}:/strm-extra2:ro,rshared
     environment:
-      GYPROXY_PORTS: "28005"
-      GYPROXY_BACKEND: "127.0.0.1:8005"
-      FNTV_BACKEND: "127.0.0.1:8005"
-      GYPROXY_OL_BACKEND: "127.0.0.1:5244"
+      GYPROXY_PORTS: "${GYPROXY_PORTS:-28005}"
+      GYPROXY_BACKEND: "${GYPROXY_BACKEND:-127.0.0.1:8005}"
+      FNTV_BACKEND: "${FNTV_BACKEND:-127.0.0.1:8005}"
+      GYPROXY_OL_BACKEND: "${GYPROXY_OL_BACKEND:-127.0.0.1:5244}"
       GY_CRED: "/data/gy_cred.json"
       GYPROXY_CACHE: "/proxy/cache.json"
+      GY_CLIENT_ID: "${GY_CLIENT_ID:?请在 .env 里填写光鸭 client_id}"
+      GYPROXY_STRM_ROOTS: "${GYPROXY_STRM_ROOTS:-${GY_STRM_DIR:?请在 .env 里设置 strm 目录}}"
+      TZ: "${TZ:-Asia/Shanghai}"
     restart: unless-stopped

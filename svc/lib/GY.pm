@@ -38,7 +38,8 @@ my %EP = (
 );
 sub ep { return $EP{ $_[0] } // die "unknown GuangYaPan endpoint: $_[0]\n" }
 
-my $CLIENT = $ENV{GY_CLIENT_ID} // 'aMe-8VSlkrbQXpUR';   # 网页端同一 client_id
+# 光鸭网页端 client_id 不在仓库内硬编码，由部署方通过 GY_CLIENT_ID 注入。
+my $CLIENT = $ENV{GY_CLIENT_ID} // '';
 
 my $AUTH  = $ENV{GY_AUTH} // 'https://account.guangyapan.com';
 my $CREDF = $ENV{GY_CRED} // '/data/gy_cred.json';

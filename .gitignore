@@ -1,5 +1,6 @@
 cache.json
 proxy/
+.env
 *.bak
 *.log
 .DS_Store

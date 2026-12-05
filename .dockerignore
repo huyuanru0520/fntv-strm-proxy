@@ -1,4 +1,5 @@
 proxy/
 cache.json
+.env
 *.log
 .git

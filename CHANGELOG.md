@@ -2,6 +2,19 @@
 
 本项目所有重要变更记录于此。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Changed
+
+- 全部主机路径、后端地址、镜像名改为 `docker-compose.yml` + `.env` 配置项；新增 `.env.example`，仓库不再包含私人路径。
+- 光鸭 `client_id` 不再硬编码，改为必填环境变量 `GY_CLIENT_ID`。
+- `strm` 挂载根目录改为 `GYPROXY_STRM_ROOTS` 配置，移除脚本里的固定存储路径假设。
+- README 增加反向代理（Lucky / Nginx）完整配置与排错章节。
+
+### Security
+
+- 移除仓库内的账号、密码、令牌、域名、IP 等私人信息；`.env` 已加入 `.gitignore` / `.dockerignore`。
+
 ## [1.0.0] - 2026-12-05
 
 首个独立发布版本。将两个原本分离的代理服务整合为单端口方案，并修复飞牛影视更新后的 strm 播放兼容性问题。
@@ -23,8 +36,9 @@
 ### Fixed
 
 - 修复新版飞牛影视拒绝 strm 中 `127.0.0.1` loopback URL 导致播放失败的问题：全库 strm 统一为 `http://<NAS_IP>:28005/d/...`。
-- 修复 PlaybackInfo 缓存后 `stream.*` 读取 strm 文件找不到的问题：补充 `/vol02/...` 挂载路径映射兜底。
+- 修复 PlaybackInfo 缓存后 `stream.*` 读取 strm 文件找不到的问题：补充存储池路径映射兜底。
 - 修复并发请求共用 `/tmp/gyp.*` 固定临时文件导致的串包问题：改为每次请求独立临时文件。
 - 修复非 GY 的 `/d/...` 路径被错误回源到飞牛影视（返回 200 HTML）的问题。
 
-[1.0.0]: https://github.com/huyuanru0520/fntv-strm-proxy/releases/tag/v1.0.0
+[Unreleased]: https://github.com/<owner>/fntv-strm-proxy/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/<owner>/fntv-strm-proxy/releases/tag/v1.0.0

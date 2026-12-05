@@ -11,6 +11,10 @@
 - `strm` 挂载根目录改为 `GYPROXY_STRM_ROOTS` 配置，移除脚本里的固定存储路径假设。
 - README 增加反向代理（Lucky / Nginx）完整配置与排错章节。
 
+### Added
+
+- README 增加「光鸭凭据与 client_id」章节：说明字段格式、扫码授权 / 手工粘贴两种获取方式，以及 `.env.example` 的示例值。
+
 ### Security
 
 - 移除仓库内的账号、密码、令牌、域名、IP 等私人信息；`.env` 已加入 `.gitignore` / `.dockerignore`。

@@ -45,6 +45,66 @@
 - 光鸭网页端 `client_id`，通过 `GY_CLIENT_ID` 注入
 - 需要播放的 `.strm` 文件对容器可见（通过 volume 挂载）
 
+## 光鸭凭据与 client_id
+
+### `client_id` 是什么
+
+光鸭 OAuth 的**网页端公开客户端标识**，调用 `api.guangyapan.com` 时作为 `client_id` 参数传给授权/换票接口。它不是账号密码，也不是 access token，但必须和当前网页端一致，否则 refresh_token 换票会失败。
+
+获取方式（任选其一）：
+
+1. **从已有凭据文件复制**：打开 `GY_CRED_DIR/gy_cred.json`，取里面的 `client_id` 字段值。
+2. **从浏览器抓包**：登录光鸭网页，F12 → Network，找任意 `api.guangyapan.com` 请求，在 Payload / 请求体里找 `client_id`；同一处 `authorization: Bearer …` 后面就是 access token。
+3. **从光鸭网页前端代码里找**：网页端 JS 里硬编码的 client_id，与上面一致。
+
+格式示例（**仅示意，不是真实值**）：
+
+```text
+aMe-XXXXXXXXXXXXXXXX
+```
+
+部署时写进 `.env` 的 `GY_CLIENT_ID`，不要写死在仓库里。
+
+### `gy_cred.json` 是什么
+
+光鸭账号凭据文件，放在 `GY_CRED_DIR` 目录里，容器内挂到 `/data/gy_cred.json`。本服务启动时读取，access_token 快过期时自动用 refresh_token 换票并**写回该文件**，所以目录必须对容器可写。
+
+JSON 字段示例（**全部为占位值**）：
+
+```json
+{
+  "access_token": "eyJhbGciOi...（JWT，约 2 小时过期）",
+  "refresh_token": "gy.xxxxxxxxxxxxxxxx（长期有效，用于自动续期）",
+  "client_id": "aMe-XXXXXXXXXXXXXXXX",
+  "device_id": "0123456789abcdef0123456789abcdef",
+  "exp": 1796479624,
+  "_src": "qrcode",
+  "_saved_at": 1796479624
+}
+```
+
+| 字段 | 说明 |
+|---|---|
+| `access_token` | JWT 短票，约 2 小时过期；调用光鸭 API 用 |
+| `refresh_token` | 长票，用来换新 access_token；被吊销后只能重新授权 |
+| `client_id` | 网页端 client_id，见上节 |
+| `device_id` | 设备标识，光鸭「设备管理」里能看到 |
+| `exp` | access_token 过期时间（Unix 秒） |
+| `_src` / `_saved_at` | 授权来源与落盘时间，便于排查 |
+
+### 怎么拿到凭据
+
+**推荐：扫码授权（Device Code）**。在 javdb-offline 面板 → 设置 → 光鸭账号 → 扫码授权，用光鸭 App 扫二维码确认，服务端会把 `gy_cred.json` 写到数据目录。对应 API：
+
+```bash
+POST /api/v1/gy/qr/start   # 返回 device_code / qr_url，有效期约 2 分钟
+POST /api/v1/gy/qr/poll    # 用 device_code 轮询，成功后落盘 refresh_token
+```
+
+**兜底：手工粘贴 token**。浏览器登录光鸭网页 → F12 → Network → 找 `api.guangyapan.com` 请求 → 复制 `authorization: Bearer …` 后面的整段，粘贴到面板的「手工粘贴」入口；若能同时拿到 `refresh_token` 一起填，才能长期自动续期。
+
+已有 OpenList / 旧版流水线留下的 `gy_cred.json` 只要字段齐全，可以直接复制到 `GY_CRED_DIR` 复用。 **不要**把这份文件提交到 Git 或打进镜像。
+
 ## 快速开始
 
 ```bash
